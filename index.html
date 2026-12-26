@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>丝绒牌桌 · 德州扑克 | Velvet Hold'em</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="salon-shell">
+    <!-- Top Control Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="salon-brand">
+          <span class="brand-suit">♠</span>
+          <div>
+            <div class="brand-name">丝绒牌桌</div>
+            <div class="brand-meta" id="hud-table-meta">6人桌 · 盲注 10/20 · GTO 职业局</div>
+          </div>
+        </div>
+        <div class="info-chip" id="hud-hand-badge">第 1 局</div>
+        <div class="info-chip room-badge hidden" id="hud-room-badge" title="点击复制房号与密码">房号: ----</div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="bankroll-pill" id="hud-bankroll">
+          <span class="bankroll-label">盈亏</span>
+          <span class="bankroll-val" id="hud-net-pl">+0</span>
+        </div>
+        <button class="top-btn accent-btn" id="btn-rebuy" title="补充筹码 (B)">+ 补充筹码</button>
+        <button class="top-btn" id="btn-history" title="牌局记录 (H)">牌局记录</button>
+        <button class="top-btn" id="btn-deck-color" title="切换四色/双色牌面">双色牌</button>
+        <button class="top-btn accent-btn" id="btn-auto-peek-mode" title="切换发牌后默认盖牌或自动拿起看牌">发牌盖牌</button>
+        <button class="top-btn" id="btn-ambience" title="开关休息室爵士氛围乐" aria-pressed="false">氛围乐</button>
+        <button class="top-btn" id="btn-sfx" title="开关牌桌拟真音效 (M)" aria-pressed="true">音效</button>
+        <button class="top-btn" id="btn-lobby" title="大厅 / 牌桌设置">大厅</button>
+      </div>
+    </header>
+
+    <!-- Full-Bleed First-Person Poker Room Stage -->
+    <main class="fp-stage" id="table-stage">
+      <!-- 1. Full-Bleed 3D Perspective Tabletop, Physical Chips, Deck & Table Dynamics -->
+      <canvas id="table3d-canvas" class="table3d-canvas"></canvas>
+
+      <!-- 2. Crisp Digital Community Board & Pot HUD (数显公共牌池 — 彻底解决透视读牌难题!) -->
+      <div class="digital-board-hud" id="digital-board-hud">
+        <div class="digital-pot-box">
+          <span class="dp-label">公共底池</span>
+          <span class="dp-value" id="pot-amount">0</span>
+          <div class="side-pots-row" id="side-pots-row"></div>
+        </div>
+        <div class="digital-divider"></div>
+        <div class="digital-cards-row" id="board-cards">
+          <div class="digital-slot" data-slot="0"></div>
+          <div class="digital-slot" data-slot="1"></div>
+          <div class="digital-slot" data-slot="2"></div>
+          <div class="digital-slot" data-slot="3"></div>
+          <div class="digital-slot" data-slot="4"></div>
+        </div>
+        <div class="digital-street-tag" id="digital-street-tag">等待发牌</div>
+      </div>
+
+      <!-- Showdown / All-In Announcement Pill -->
+      <div class="felt-banner hidden" id="felt-banner"></div>
+
+      <!-- 3. Opponent Nameplates & Status Layer (anchored dynamically to 3D table seats) -->
+      <div class="opponents-layer" id="seats-layer"></div>
+
+      <!-- 4. Foreground Zone A (Bottom-Left): Hero Stack Readout directly beneath Physical 3D Chip Towers -->
+      <div class="hero-stack-dock" id="hero-stack-dock">
+        <div class="hsd-top">
+          <span class="hero-pos-tag hidden" id="hero-pos-tag">BTN</span>
+          <span class="hero-name" id="hero-name">玩家</span>
+          <span class="hero-hand-rank hidden" id="hero-hand-rank">已盖牌</span>
+        </div>
+        <div class="hsd-bottom">
+          <span class="stack-caption">手边筹码</span>
+          <span class="stack-value" id="hero-stack">2,000</span>
+          <span class="queued-rebuy-tag hidden" id="hero-queued-rebuy">+0 下局到账</span>
+        </div>
+      </div>
+
+      <!-- 5. Foreground Zone B (Bottom-Center): First-Person Hand + Hand-Held Cards (真实人手触碰 / 拿起看牌 ↔ 按压盖牌) -->
+      <div class="hero-hand-pov" id="hero-pov-wrap">
+        <div class="hero-hand-rig" id="hero-hand-rig">
+          <!-- Layer 1 (BEHIND Cards): Wrist cuff & supporting back fingers when holding cards up -->
+          <svg class="fp-hand-svg hand-back-layer" viewBox="0 0 320 260" aria-hidden="true">
+            <defs>
+              <linearGradient id="skinBackGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#e3b695" />
+                <stop offset="55%" stop-color="#c38d6a" />
+                <stop offset="100%" stop-color="#946043" />
+              </linearGradient>
+              <linearGradient id="cuffGrad" x1="0%" y1="0%" x2="100%" y2="85%">
+                <stop offset="0%" stop-color="#2e3440" />
+                <stop offset="55%" stop-color="#1a1e26" />
+                <stop offset="100%" stop-color="#0f1217" />
+              </linearGradient>
+            </defs>
+            <!-- Curled fingertips subtly visible supporting behind the right-lower side of the fanned cards -->
+            <path d="M180 120 C216 112, 248 118, 256 132 C262 142, 250 154, 224 156 L172 154 Z" fill="url(#skinBackGrad)" />
+            <path d="M174 148 C208 142, 240 148, 246 162 C250 172, 238 184, 210 184 L164 178 Z" fill="url(#skinBackGrad)" />
+            <!-- Palm heel & wrist extending smoothly down past bottom-left edge -->
+            <path d="M64 218 C82 184, 112 162, 162 156 L196 186 C182 216, 158 242, 134 260 L34 260 Z" fill="url(#skinBackGrad)" />
+            <path d="M0 260 L54 206 C80 218, 114 236, 140 260 Z" fill="url(#cuffGrad)" stroke="rgba(255,255,255,0.09)" stroke-width="1.5" />
+          </svg>
+
+          <!-- Layer 2 (MIDDLE): The Two Interactive First-Person Hole Cards -->
+          <div class="hero-cards-fan is-covered" id="hero-cards-stage" title="点击伸手拿起看牌 / 盖回桌面 (快捷键 V)">
+            <!-- Two large first-person hole cards injected here -->
+          </div>
+
+          <!-- Layer 3 (IN FRONT OF Cards): Warm-lit Gripping Thumb & Palm holding the bottom-left corner (exact reference photo grip!) -->
+          <svg class="fp-hand-svg hand-thumb-layer" viewBox="0 0 320 260" aria-hidden="true">
+            <defs>
+              <linearGradient id="thumbSkinGrad" x1="15%" y1="8%" x2="88%" y2="94%">
+                <stop offset="0%" stop-color="#f5d1b7" />
+                <stop offset="36%" stop-color="#e1ac89" />
+                <stop offset="74%" stop-color="#bf8460" />
+                <stop offset="100%" stop-color="#8b583c" />
+              </linearGradient>
+              <linearGradient id="thumbNailGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#fbe9da" />
+                <stop offset="65%" stop-color="#eac2a4" />
+                <stop offset="100%" stop-color="#cea080" />
+              </linearGradient>
+              <filter id="thumbContactShadow" x="-25%" y="-25%" width="160%" height="160%">
+                <feDropShadow dx="3" dy="7" stdDeviation="6" flood-color="#080503" flood-opacity="0.56" />
+              </filter>
+            </defs>
+            <g filter="url(#thumbContactShadow)">
+              <!-- Warm natural left hand & thumb reaching cleanly across the lower-left edge of the fanned cards -->
+              <path d="
+                M42 260
+                C52 224, 68 190, 92 168
+                C112 150, 134 134, 158 128
+                C174 124, 189 131, 191 144
+                C193 158, 180 172, 160 182
+                C148 188, 146 202, 154 214
+                C162 226, 154 246, 142 260
+                Z
+              " fill="url(#thumbSkinGrad)" />
+              <!-- Anatomical thumb-joint crease strokes -->
+              <path d="M126 158 C135 163, 141 171, 144 178" fill="none" stroke="rgba(116,64,38,0.34)" stroke-width="2" stroke-linecap="round" />
+              <path d="M118 164 C126 169, 131 176, 134 182" fill="none" stroke="rgba(116,64,38,0.22)" stroke-width="1.4" stroke-linecap="round" />
+              <!-- Natural angled thumbnail -->
+              <path d="M161 132 C173 128, 185 133, 186 142 C187 150, 178 157, 167 158 C159 153, 157 139, 161 132 Z" fill="url(#thumbNailGrad)" stroke="rgba(154,96,68,0.3)" stroke-width="1.1" />
+              <!-- Warm overhead lamp specular sheen along thumb ridge -->
+              <path d="M98 176 C116 158, 136 144, 156 137" fill="none" stroke="rgba(255,240,224,0.38)" stroke-width="3.6" stroke-linecap="round" />
+              <!-- Tailored dark knit cuff anchored firmly at bottom-left viewport edge -->
+              <path d="M4 260 L58 208 C84 220, 114 238, 138 260 Z" fill="url(#cuffGrad)" stroke="rgba(255,255,255,0.09)" stroke-width="1.5" />
+            </g>
+          </svg>
+
+          <!-- Layer 4 (OVER Cards): Top-Down Touch / Cover-Press / Fold-Push Hand -->
+          <svg class="fp-hand-svg hand-cover-layer" viewBox="0 0 320 260" aria-hidden="true">
+            <defs>
+              <linearGradient id="coverSkinGrad" x1="25%" y1="0%" x2="75%" y2="100%">
+                <stop offset="0%" stop-color="#f0c7aa" />
+                <stop offset="45%" stop-color="#d8a27e" />
+                <stop offset="85%" stop-color="#b57d5a" />
+                <stop offset="100%" stop-color="#8c5a3e" />
+              </linearGradient>
+              <linearGradient id="coverSleeveGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#2e3440" />
+                <stop offset="100%" stop-color="#12151b" />
+              </linearGradient>
+              <filter id="coverShadow" x="-20%" y="-20%" width="150%" height="150%">
+                <feDropShadow dx="0" dy="10" stdDeviation="7" flood-color="#060807" flood-opacity="0.58" />
+              </filter>
+            </defs>
+            <g filter="url(#coverShadow)">
+              <!-- Realistic top-down right hand reaching forward to gently touch / cover / push cards -->
+              <path d="
+                M134 260
+                L124 212
+                C115 198, 102 184, 98 166
+                C96 155, 105 148, 114 154
+                C121 159, 126 170, 130 176
+                L127 118
+                C127 104, 143 102, 146 116
+                L151 154
+                L157 98
+                C159 84, 176 85, 177 99
+                L176 150
+                L187 106
+                C190 93, 206 96, 205 110
+                L198 158
+                L212 128
+                C216 117, 230 123, 226 135
+                L212 184
+                C208 202, 200 218, 198 260
+                Z
+              " fill="url(#coverSkinGrad)" />
+              <!-- Subtle finger separation shadows & knuckle creases -->
+              <path d="M150 152 L152 174 M175 150 L174 173 M196 158 L192 178" stroke="rgba(104,58,34,0.3)" stroke-width="1.8" stroke-linecap="round" />
+              <path d="M132 132 C136 131, 141 131, 144 133 M162 118 C166 117, 171 117, 174 119 M190 126 C194 125, 198 126, 201 128" stroke="rgba(120,70,42,0.26)" stroke-width="1.3" stroke-linecap="round" fill="none" />
+              <!-- Subtle natural fingernails -->
+              <ellipse cx="136.5" cy="112" rx="5.5" ry="7" fill="#f7e2d1" opacity="0.72" />
+              <ellipse cx="167" cy="95" rx="6" ry="7.5" fill="#f7e2d1" opacity="0.72" />
+              <ellipse cx="196.5" cy="105" rx="5.5" ry="7" fill="#f7e2d1" opacity="0.7" />
+              <ellipse cx="219" cy="128" rx="4.5" ry="6" transform="rotate(14 219 128)" fill="#f7e2d1" opacity="0.66" />
+              <!-- Warm top-light sheen on back of hand -->
+              <ellipse cx="165" cy="196" rx="28" ry="16" fill="rgba(255,238,220,0.16)" />
+              <!-- Tailored dark sleeve cuff anchoring bottom edge -->
+              <path d="M116 260 L122 224 C146 218, 178 218, 204 226 L212 260 Z" fill="url(#coverSleeveGrad)" stroke="rgba(255,255,255,0.08)" stroke-width="1.5" />
+            </g>
+          </svg>
+        </div>
+
+        <div class="hero-peek-bar">
+          <button class="peek-pill-btn" id="btn-peek-toggle" title="伸手拿起看牌 / 扣回桌面 (V)">
+            <span class="peek-dot"></span>
+            <span id="btn-peek-label">看牌</span>
+            <kbd>V</kbd>
+          </button>
+          <span class="hero-action-badge hidden" id="hero-action-badge"></span>
+        </div>
+      </div>
+
+      <!-- 6. Foreground Zone C (Bottom-Right): Sleek Floating Mahogany Action Dock -->
+      <section class="floating-action-dock" id="action-dock">
+        <div class="dock-status" id="dock-status">
+          <span id="dock-status-text">请在大厅配置牌局后入座。</span>
+          <button class="btn-gold hidden" id="btn-next-hand">开始下一局 (Space)</button>
+        </div>
+
+        <div class="dock-controls hidden" id="dock-controls">
+          <div class="sizing-bar" id="sizing-bar">
+            <div class="preset-btns" id="preset-btns"></div>
+            <div class="slider-group">
+              <button class="step-btn" id="btn-bet-minus" title="减少一个大盲">−</button>
+              <input type="range" id="bet-slider" class="bet-slider" min="20" max="2000" step="10" value="40" />
+              <button class="step-btn" id="btn-bet-plus" title="增加一个大盲">+</button>
+              <input type="number" id="bet-input" class="bet-input" min="20" max="2000" step="10" value="40" />
+            </div>
+          </div>
+
+          <div class="primary-actions">
+            <button class="act-btn act-fold" id="btn-fold">
+              <span class="act-label">弃牌</span>
+              <span class="act-sub">F</span>
+            </button>
+            <button class="act-btn act-call" id="btn-call">
+              <span class="act-label" id="btn-call-label">过牌</span>
+              <span class="act-sub">C</span>
+            </button>
+            <button class="act-btn act-raise" id="btn-raise">
+              <span class="act-label" id="btn-raise-label">加注至 40</span>
+              <span class="act-sub">R</span>
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Hand History Slide-Over Drawer -->
+    <aside class="history-drawer hidden" id="history-drawer">
+      <div class="drawer-head">
+        <h3>牌局记录</h3>
+        <button class="close-btn" id="btn-close-history">✕</button>
+      </div>
+      <div class="drawer-body" id="history-list">
+        <div class="empty-note">暂无牌局记录，完成首局后将在此留档。</div>
+      </div>
+    </aside>
+
+    <!-- ==================== MODALS ==================== -->
+
+    <!-- 1. Lobby / Setup Modal (Single-Player + Online Rooms) -->
+    <div class="modal-backdrop" id="modal-lobby">
+      <div class="modal-panel lobby-panel">
+        <div class="lobby-header">
+          <div>
+            <div class="modal-kicker">FIRST-PERSON NO-LIMIT TEXAS HOLD'EM</div>
+            <h1 class="lobby-title">丝绒牌桌 · 德州扑克</h1>
+            <p class="lobby-sub">真实第一人称坐姿视角，实感筹码堆叠与牌桌动态 + 顶部数显公共牌池。内置 2–9 人自定义、GTO 策略 AI、随时补码与房号密码联机。</p>
+          </div>
+          <button class="close-btn hidden" id="btn-close-lobby" title="返回牌桌">✕</button>
+        </div>
+
+        <div class="mode-tabs" role="tablist">
+          <button class="tab-btn active" data-tab="solo" role="tab">单机牌桌（对战 AI）</button>
+          <button class="tab-btn" data-tab="online" role="tab">联机房间（房号 + 密码）</button>
+        </div>
+
+        <!-- TAB 1: Single Player Setup -->
+        <div class="tab-pane" id="pane-solo">
+          <div class="form-grid">
+            <div class="field-block">
+              <label class="field-label">你的昵称</label>
+              <input type="text" id="solo-nickname" class="text-input" maxlength="12" value="玩家" placeholder="输入牌手昵称" />
+            </div>
+
+            <div class="field-block">
+              <label class="field-label">牌桌人数（2 – 9 人）: <strong id="seat-count-display">6 人桌</strong></label>
+              <div class="seat-picker" id="solo-seat-picker">
+                <button class="pill-opt" data-seats="2">2人单挑</button>
+                <button class="pill-opt" data-seats="3">3人</button>
+                <button class="pill-opt" data-seats="4">4人</button>
+                <button class="pill-opt" data-seats="5">5人</button>
+                <button class="pill-opt active" data-seats="6">6人桌</button>
+                <button class="pill-opt" data-seats="7">7人</button>
+                <button class="pill-opt" data-seats="8">8人</button>
+                <button class="pill-opt" data-seats="9">9人满员</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="field-block">
+            <label class="field-label">AI 对手难度</label>
+            <div class="diff-grid" id="solo-diff-grid">
+              <button class="diff-card" data-diff="easy">
+                <div class="diff-head">
+                  <span class="diff-name">休闲局</span>
+                  <span class="diff-badge">入门放松</span>
+                </div>
+                <p class="diff-desc">入池较松、倾向跟注听牌，较少 3-Bet 与复杂诈唬，适合轻松体验和练手。</p>
+              </button>
+              <button class="diff-card" data-diff="medium">
+                <div class="diff-head">
+                  <span class="diff-name">常规局</span>
+                  <span class="diff-badge">紧凶 TAG</span>
+                </div>
+                <p class="diff-desc">具备位置意识与底池赔率计算，会持续下注（C-Bet）、半诈唬和价值加注。</p>
+              </button>
+              <button class="diff-card active" data-diff="gto">
+                <div class="diff-head">
+                  <span class="diff-name">GTO 职业局</span>
+                  <span class="diff-badge badge-gto">均衡策略</span>
+                </div>
+                <p class="diff-desc">采用 169 手牌分位置 GTO 范围、实时蒙特卡洛胜率、最小防守频率（MDF）、阻断牌诈唬与混合频率策略。</p>
+              </button>
+            </div>
+          </div>
+
+          <div class="form-row-3">
+            <div class="field-block">
+              <label class="field-label">盲注级别（SB / BB）</label>
+              <div class="pill-row" id="solo-blinds">
+                <button class="pill-opt active" data-sb="10" data-bb="20">10 / 20</button>
+                <button class="pill-opt" data-sb="25" data-bb="50">25 / 50</button>
+                <button class="pill-opt" data-sb="50" data-bb="100">50 / 100</button>
+              </div>
+            </div>
+            <div class="field-block">
+              <label class="field-label">初始买入深度</label>
+              <div class="pill-row" id="solo-depth">
+                <button class="pill-opt" data-bbmult="50">50 BB</button>
+                <button class="pill-opt active" data-bbmult="100">100 BB</button>
+                <button class="pill-opt" data-bbmult="200">200 BB</button>
+              </div>
+            </div>
+            <div class="field-block">
+              <label class="field-label">牌桌选项</label>
+              <label class="check-row">
+                <input type="checkbox" id="solo-ai-rebuy" checked />
+                <span>AI 筹码归零时自动补码（现金局模式）</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="lobby-footer">
+            <div class="shortcut-hint">快捷键：<kbd>点击底牌 / V</kbd> 拿起看牌·扣回盖牌 · <kbd>Q</kbd> 按住偷看 · <kbd>F</kbd> 弃牌 · <kbd>C</kbd> 过牌/跟注 · <kbd>R</kbd> 加注</div>
+            <button class="btn-gold btn-lg" id="btn-start-solo">入座开局 ♠</button>
+          </div>
+        </div>
+
+        <!-- TAB 2: Online Multiplayer Room -->
+        <div class="tab-pane hidden" id="pane-online">
+          <div class="online-note">
+            通过点对点加密通道（WebRTC）直连同桌，无需单独建服务器。房主作为发牌主机，每位玩家仅能收到自己的底牌。
+          </div>
+
+          <div class="online-split">
+            <div class="online-box">
+              <h3 class="box-title">创建私人牌局（房主）</h3>
+              <div class="field-block">
+                <label class="field-label">房主昵称</label>
+                <input type="text" id="host-nickname" class="text-input" maxlength="12" value="房主" />
+              </div>
+              <div class="form-row-2">
+                <div class="field-block">
+                  <label class="field-label">房间号（字母或数字）</label>
+                  <input type="text" id="host-room-code" class="text-input" maxlength="16" placeholder="如 8866" />
+                </div>
+                <div class="field-block">
+                  <label class="field-label">房间密码</label>
+                  <input type="password" id="host-room-pass" class="text-input" maxlength="20" placeholder="输入入桌密码" />
+                </div>
+              </div>
+              <div class="form-row-2">
+                <div class="field-block">
+                  <label class="field-label">最大人数</label>
+                  <select id="host-seats" class="select-input">
+                    <option value="2">2 人单挑</option>
+                    <option value="4">4 人桌</option>
+                    <option value="6" selected>6 人桌</option>
+                    <option value="8">8 人桌</option>
+                    <option value="9">9 人满员</option>
+                  </select>
+                </div>
+                <div class="field-block">
+                  <label class="field-label">空位 AI 难度</label>
+                  <select id="host-ai-diff" class="select-input">
+                    <option value="none">不加 AI（纯真人）</option>
+                    <option value="easy">休闲 AI 补位</option>
+                    <option value="medium">常规 AI 补位</option>
+                    <option value="gto" selected>GTO AI 补位</option>
+                  </select>
+                </div>
+              </div>
+              <button class="btn-gold full-btn" id="btn-create-room">创建房间并等待好友</button>
+            </div>
+
+            <div class="online-box">
+              <h3 class="box-title">加入已有牌局</h3>
+              <div class="field-block">
+                <label class="field-label">你的昵称</label>
+                <input type="text" id="join-nickname" class="text-input" maxlength="12" value="牌友" />
+              </div>
+              <div class="field-block">
+                <label class="field-label">房间号</label>
+                <input type="text" id="join-room-code" class="text-input" maxlength="16" placeholder="输入房主提供的房间号" />
+              </div>
+              <div class="field-block">
+                <label class="field-label">房间密码</label>
+                <input type="password" id="join-room-pass" class="text-input" maxlength="20" placeholder="输入房间密码" />
+              </div>
+              <button class="btn-secondary full-btn" id="btn-join-room">验证密码并入座</button>
+            </div>
+          </div>
+
+          <div class="online-room-status hidden" id="online-room-status">
+            <div class="room-status-head">
+              <div>
+                <div class="room-status-title" id="room-status-title">房间等待中...</div>
+                <div class="room-status-sub" id="room-status-sub"></div>
+              </div>
+              <div class="room-status-actions">
+                <button class="btn-ghost" id="btn-leave-room">退出房间</button>
+                <button class="btn-gold hidden" id="btn-host-begin">房主发牌开局 ♠</button>
+              </div>
+            </div>
+            <div class="room-roster" id="room-roster"></div>
+          </div>
+
+          <div class="online-feedback" id="online-feedback"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. Rebuy / Top-Up Chips Modal -->
+    <div class="modal-backdrop hidden" id="modal-rebuy">
+      <div class="modal-panel rebuy-panel">
+        <div class="rebuy-head">
+          <div>
+            <div class="modal-kicker">CASHIER · TABLE STAKES</div>
+            <h2 class="rebuy-title">补充筹码</h2>
+          </div>
+          <button class="close-btn" id="btn-close-rebuy">✕</button>
+        </div>
+
+        <div class="rebuy-stats">
+          <div class="r-stat">
+            <span>当前筹码</span>
+            <strong id="rebuy-current-stack">0</strong>
+          </div>
+          <div class="r-stat">
+            <span>累计买入</span>
+            <strong id="rebuy-total-buyin">2,000</strong>
+          </div>
+          <div class="r-stat">
+            <span>当前净盈亏</span>
+            <strong id="rebuy-net-pl">+0</strong>
+          </div>
+        </div>
+
+        <p class="rebuy-rule-note" id="rebuy-rule-note">
+          按照正规桌面筹码规则，若当前正在牌局中，补充的筹码将在下一局发牌前自动计入你的座位。
+        </p>
+
+        <div class="rebuy-presets" id="rebuy-presets">
+          <button class="pill-opt" data-rebuy="topup">补满至初始买入</button>
+          <button class="pill-opt" data-rebuy="50bb">+50 BB</button>
+          <button class="pill-opt active" data-rebuy="100bb">+100 BB</button>
+          <button class="pill-opt" data-rebuy="200bb">+200 BB</button>
+        </div>
+
+        <div class="rebuy-slider-row">
+          <label class="field-label">自定义补充数额：<strong id="rebuy-amount-display">2,000</strong> 筹码</label>
+          <input type="range" id="rebuy-slider" class="bet-slider" min="200" max="10000" step="100" value="2000" />
+        </div>
+
+        <div class="rebuy-actions">
+          <button class="btn-ghost" id="btn-cancel-rebuy">取消</button>
+          <button class="btn-gold" id="btn-confirm-rebuy">确认补充筹码</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Core Pure Texas Hold'em Modules -->
+  <script src="src/cards.js"></script>
+  <script src="src/pots.js"></script>
+  <script src="src/gto.js"></script>
+  <script src="src/audio.js"></script>
+  <script src="src/engine.js"></script>
+  <script src="src/network.js"></script>
+  <script src="src/table3d.js"></script>
+  <script src="src/ui.js"></script>
+  <script src="src/main.js"></script>
+</body>
+</html>

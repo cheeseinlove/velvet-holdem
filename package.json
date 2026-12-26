@@ -1,0 +1,10 @@
+{
+  "name": "velvet-holdem",
+  "version": "1.0.0",
+  "description": "丝绒牌桌：德州扑克 (Velvet Hold'em) — 纯粹无道具无限注德州扑克，支持 2–9 人自定义、GTO AI 难度、随时补码与房号密码联机",
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node server.mjs",
+    "test": "node tests/poker.test.mjs"
+  }
+}
