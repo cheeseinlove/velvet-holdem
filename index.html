@@ -60,6 +60,9 @@
         <div class="digital-street-tag" id="digital-street-tag">等待发牌</div>
       </div>
 
+      <!-- Live Action Prompt Feed (实时操作提示栏 — 每位玩家操作即刻高亮播报) -->
+      <div class="action-feed" id="action-feed" aria-live="polite"></div>
+
       <!-- Showdown / All-In Announcement Pill -->
       <div class="felt-banner hidden" id="felt-banner"></div>
 
@@ -78,6 +81,7 @@
           <span class="stack-value" id="hero-stack">2,000</span>
           <span class="queued-rebuy-tag hidden" id="hero-queued-rebuy">+0 下局到账</span>
         </div>
+        <div class="hsd-commit hidden" id="hero-commit-line">本局已下 <strong>0</strong></div>
       </div>
 
       <!-- 5. Foreground Zone B (Bottom-Center): First-Person Hand + Hand-Held Cards (真实人手触碰 / 拿起看牌 ↔ 按压盖牌) -->
@@ -375,9 +379,15 @@
           <div class="online-split">
             <div class="online-box">
               <h3 class="box-title">创建私人牌局（房主）</h3>
-              <div class="field-block">
-                <label class="field-label">房主昵称</label>
-                <input type="text" id="host-nickname" class="text-input" maxlength="12" value="房主" />
+              <div class="form-row-2">
+                <div class="field-block">
+                  <label class="field-label">房主昵称</label>
+                  <input type="text" id="host-nickname" class="text-input" maxlength="12" value="房主" />
+                </div>
+                <div class="field-block">
+                  <label class="field-label">建房安全码</label>
+                  <input type="password" id="host-security-code" class="text-input" maxlength="20" placeholder="输入安全码" />
+                </div>
               </div>
               <div class="form-row-2">
                 <div class="field-block">

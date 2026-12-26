@@ -70,6 +70,11 @@
       this.cardsOpen = false;
       this.quickPeeking = false;
 
+      // Live Action Prompt Feed (最新 3 条逐人操作播报 + 座位即时气泡)
+      this.actionFeed = [];
+      this.activePopCallout = null; // { seat, label, type, id, expiresAt }
+      this.nextFeedId = 1;
+
       this.setup = {
         seatCount: 6,
         difficulty: 'gto',
@@ -97,6 +102,7 @@
         sidePotsRow: document.getElementById('side-pots-row'),
         boardCards: document.getElementById('board-cards'),
         streetTag: document.getElementById('digital-street-tag'),
+        actionFeedEl: document.getElementById('action-feed'),
         feltBanner: document.getElementById('felt-banner'),
         seatsLayer: document.getElementById('seats-layer'),
 
@@ -106,6 +112,7 @@
         heroHandRank: document.getElementById('hero-hand-rank'),
         heroStack: document.getElementById('hero-stack'),
         heroQueuedRebuy: document.getElementById('hero-queued-rebuy'),
+        heroCommitLine: document.getElementById('hero-commit-line'),
 
         heroWrap: document.getElementById('hero-pov-wrap'),
         heroHandRig: document.getElementById('hero-hand-rig'),
@@ -143,6 +150,7 @@
         btnStartSolo: document.getElementById('btn-start-solo'),
 
         hostNickname: document.getElementById('host-nickname'),
+        hostSecurityCode: document.getElementById('host-security-code'),
         hostRoomCode: document.getElementById('host-room-code'),
         hostRoomPass: document.getElementById('host-room-pass'),
         hostSeats: document.getElementById('host-seats'),
@@ -400,6 +408,7 @@
           const summary = await this.network.createRoom({
             roomCode: this.els.hostRoomCode.value,
             password: this.els.hostRoomPass.value,
+            securityCode: this.els.hostSecurityCode.value,
             nickname: this.els.hostNickname.value,
             maxSeats: Number(this.els.hostSeats.value),
             aiDiff: this.els.hostAiDiff.value,
@@ -549,12 +558,13 @@
           if (this.engine.turnSeat === seat) this._scheduleAITurn(seat);
           this._broadcastAndRender();
         },
-        remoteState: ({ view, soundEvent }) => {
+        remoteState: ({ view, soundEvent, feedEvent }) => {
           this.els.modalLobby.classList.add('hidden');
           this.els.btnCloseLobby.classList.remove('hidden');
           this.els.roomBadge.textContent = `房号: ${this.network.roomCode}`;
           this.els.roomBadge.classList.remove('hidden');
           if (soundEvent) this._playSoundEvent(soundEvent);
+          if (feedEvent) this._pushActionFeed(feedEvent);
           this.renderView(view);
         },
         hostDisconnected: () => {
@@ -575,8 +585,15 @@
 
       this.engine.onEvent((type, payload) => {
         if (type === 'handStarted') {
+          this.actionFeed = [];
+          this.activePopCallout = null;
+          const feedEv = {
+            kind: 'street',
+            text: `第 ${payload.handNumber} 局开始 · 翻牌前`,
+          };
+          this._pushActionFeed(feedEv);
           this._playSoundEvent('deal');
-          this._broadcastAndRender('deal');
+          this._broadcastAndRender('deal', feedEv);
           this.table3d.triggerDealAnimation();
         } else if (type === 'actionTaken') {
           if (payload.type === 'fold') {
@@ -584,12 +601,32 @@
           } else if (payload.amount > 0) {
             this.table3d.triggerBetPush(payload.seat, payload.amount, this.engine.config.bb);
           }
+          const actor = this.engine.seats[payload.seat];
+          const label = actor ? actor.lastAction : '';
+          const feedEv = actor
+            ? {
+                kind: 'action',
+                seat: payload.seat,
+                name: actor.name,
+                pos: actor.positionName,
+                actionType: payload.type,
+                label,
+              }
+            : null;
+          if (feedEv) this._pushActionFeed(feedEv);
           const snd = payload.type === 'fold' ? 'fold' : payload.type === 'check' ? 'check' : payload.type === 'allin' ? 'allin' : 'chip';
           this._playSoundEvent(snd);
-          this._broadcastAndRender(snd);
+          this._broadcastAndRender(snd, feedEv);
         } else if (type === 'streetDealt') {
+          const streetLabels = { flop: '翻牌圈', turn: '转牌圈', river: '河牌圈' };
+          const cardsTxt = payload.board.map(VH.Cards.formatCard).join(' ');
+          const feedEv = {
+            kind: 'street',
+            text: `${streetLabels[payload.stage] || payload.stage} · ${cardsTxt}`,
+          };
+          this._pushActionFeed(feedEv);
           this._playSoundEvent('street');
-          this._broadcastAndRender('street');
+          this._broadcastAndRender('street', feedEv);
           this.table3d.triggerStreetDealAnimation(payload.board.length);
         } else if (type === 'turnChanged') {
           this.thinkingSeat = -1;
@@ -650,13 +687,54 @@
       }, 950);
     }
 
-    _broadcastAndRender(soundEvent = null) {
+    _broadcastAndRender(soundEvent = null, feedEvent = null) {
       if (!this.engine) return;
       const hostView = this.engine.getViewForSeat(0);
       this.renderView(hostView);
       if (this.mode === 'host') {
-        this.network.broadcastEngineViews(this.engine, soundEvent);
+        this.network.broadcastEngineViews(this.engine, soundEvent, feedEvent);
       }
+    }
+
+    _pushActionFeed(ev) {
+      const entry = Object.assign({ id: this.nextFeedId++ }, ev);
+      if (ev.kind === 'street' && ev.text && ev.text.startsWith('第 ')) {
+        this.actionFeed = [entry];
+      } else {
+        this.actionFeed.unshift(entry);
+        if (this.actionFeed.length > 3) this.actionFeed.length = 3;
+      }
+
+      if (ev.kind === 'action') {
+        this.activePopCallout = {
+          seat: ev.seat,
+          label: ev.label,
+          type: ev.actionType,
+          id: entry.id,
+          expiresAt: Date.now() + 1450,
+        };
+      }
+      this._renderActionFeed();
+    }
+
+    _renderActionFeed() {
+      const el = this.els.actionFeedEl;
+      if (!el) return;
+      el.innerHTML = this.actionFeed
+        .map((item, idx) => {
+          const ageCls = idx === 1 ? ' is-older-1' : idx >= 2 ? ' is-older-2' : '';
+          if (item.kind === 'street') {
+            return `<div class="action-toast act-street${ageCls}">${item.text}</div>`;
+          }
+          const posHtml = item.pos ? `<span class="at-pos">${item.pos}</span>` : '';
+          return `
+            <div class="action-toast act-${item.actionType || 'call'}${ageCls}">
+              <span class="at-who">${posHtml}<span>${item.name}</span></span>
+              <span class="at-act">${item.label}</span>
+            </div>
+          `;
+        })
+        .join('');
     }
 
     _submitHeroAction(action) {
@@ -791,6 +869,16 @@
           this.els.heroQueuedRebuy.classList.add('hidden');
         }
 
+        if (hero.totalCommit > 0) {
+          const streetPart = hero.bet > 0 && hero.bet !== hero.totalCommit
+            ? `<span class="street-bet-mini">本轮 ${hero.bet.toLocaleString()}</span>`
+            : '';
+          this.els.heroCommitLine.innerHTML = `<span>本局已下 <strong>${hero.totalCommit.toLocaleString()}</strong></span>${streetPart}`;
+          this.els.heroCommitLine.classList.remove('hidden');
+        } else {
+          this.els.heroCommitLine.classList.add('hidden');
+        }
+
         if (isNewHand) {
           this.quickPeeking = false;
           this.cardsOpen = !this.dealFaceDown;
@@ -859,6 +947,12 @@
         }
 
         const evalInfo = isShowdown && view.lastShowdown && view.lastShowdown.handEvals[seatIdx];
+        const pop =
+          this.activePopCallout &&
+          this.activePopCallout.seat === seatIdx &&
+          Date.now() < this.activePopCallout.expiresAt
+            ? this.activePopCallout
+            : null;
         const plate = document.createElement('div');
         plate.className = 'opp-plate';
         if (view.turnSeat === seatIdx) plate.classList.add('active-turn');
@@ -867,7 +961,14 @@
         if (winnersSet.has(seatIdx)) plate.classList.add('winner');
         plate.style.left = `${x}px`;
         plate.style.top = `${y}px`;
+        const commitHtml = s.totalCommit > 0
+          ? `<div class="seat-commit-row">
+              <span>本局已下 <strong>${s.totalCommit.toLocaleString()}</strong></span>
+              ${s.bet > 0 && s.bet !== s.totalCommit ? `<span class="street-bet-mini">本轮 ${s.bet.toLocaleString()}</span>` : ''}
+            </div>`
+          : '';
         plate.innerHTML = `
+          ${pop ? `<div class="opp-pop-callout act-${pop.type}">${pop.label}</div>` : ''}
           <div class="seat-top-row">
             <span class="seat-name">${s.name}</span>
             ${s.positionName ? `<span class="seat-pos">${s.positionName}</span>` : ''}
@@ -876,6 +977,7 @@
             <span class="seat-stack">${s.stack.toLocaleString()}</span>
             ${tagText ? `<span class="seat-tag ${tagCls}">${tagText}</span>` : ''}
           </div>
+          ${commitHtml}
           ${evalInfo && !s.folded ? `<div class="seat-hand-label">${evalInfo.name}</div>` : ''}
         `;
         this.els.seatsLayer.appendChild(plate);

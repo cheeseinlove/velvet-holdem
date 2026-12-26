@@ -2,6 +2,8 @@
   'use strict';
   const VH = (global.VelvetHoldem = global.VelvetHoldem || {});
 
+  const HOST_SECURITY_CODE = '888888';
+
   const PEERJS_CDNS = [
     'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js',
     'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js',
@@ -95,7 +97,11 @@
       this.roster = [];
     }
 
-    async createRoom({ roomCode, password, nickname, maxSeats, aiDiff }) {
+    async createRoom({ roomCode, password, securityCode, nickname, maxSeats, aiDiff }) {
+      const sec = String(securityCode || '').trim();
+      if (!sec) throw new Error('请输入建房安全码');
+      if (sec !== HOST_SECURITY_CODE) throw new Error('建房安全码错误，无权创建联机房间');
+
       const code = String(roomCode || '').trim();
       const pass = String(password || '').trim();
       if (!code) throw new Error('请输入房间号');
@@ -241,7 +247,7 @@
       };
     }
 
-    broadcastEngineViews(engine, soundEvent = null) {
+    broadcastEngineViews(engine, soundEvent = null, feedEvent = null) {
       if (this.role !== 'host' || !engine) return;
       for (const g of this.guests.values()) {
         try {
@@ -249,6 +255,7 @@
             type: 'state',
             view: engine.getViewForSeat(g.seat),
             soundEvent,
+            feedEvent,
           });
         } catch (_) {}
       }
@@ -321,7 +328,7 @@
               this._emit('rosterUpdated', this.getRoomSummary());
             } else if (msg.type === 'state') {
               this.started = true;
-              this._emit('remoteState', { view: msg.view, soundEvent: msg.soundEvent });
+              this._emit('remoteState', { view: msg.view, soundEvent: msg.soundEvent, feedEvent: msg.feedEvent });
             }
           });
 

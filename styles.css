@@ -309,6 +309,138 @@ body.four-color-deck .digital-card.suit-c { color: #15803d; }
   white-space: nowrap;
 }
 
+/* ==================== LIVE ACTION PROMPT FEED (实时操作提示栏) ==================== */
+.action-feed {
+  position: absolute;
+  top: 10px;
+  left: 16px;
+  z-index: 15;
+  width: min(244px, 24vw);
+  min-width: 196px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  pointer-events: none;
+}
+
+.action-toast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: linear-gradient(90deg, rgba(24, 19, 16, 0.94), rgba(14, 12, 11, 0.88));
+  border: 1px solid rgba(217, 178, 111, 0.28);
+  border-left: 3.5px solid var(--gold);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.52);
+  backdrop-filter: blur(8px);
+  font-size: 12px;
+  animation: toastSlideIn 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+@keyframes toastSlideIn {
+  from { opacity: 0; transform: translateX(-16px) scale(0.96); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+.action-toast.is-older-1 { opacity: 0.68; transform: scale(0.97); transform-origin: left center; }
+.action-toast.is-older-2 { opacity: 0.42; transform: scale(0.94); transform-origin: left center; }
+
+.action-toast .at-who {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  color: var(--ivory);
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.action-toast .at-pos {
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(217, 178, 111, 0.16);
+  color: var(--gold-bright);
+  flex-shrink: 0;
+}
+
+.action-toast .at-act {
+  font-weight: 900;
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.action-toast.act-fold  { border-left-color: #7c756d; }
+.action-toast.act-fold .at-act { color: #a9a295; }
+
+.action-toast.act-check { border-left-color: #38bdf8; }
+.action-toast.act-check .at-act { color: #7dd3fc; }
+
+.action-toast.act-call  { border-left-color: #22c55e; }
+.action-toast.act-call .at-act { color: #86efac; }
+
+.action-toast.act-raise {
+  border-left-color: #f59e0b;
+  border-color: rgba(245, 158, 11, 0.48);
+  border-left-width: 3.5px;
+}
+.action-toast.act-raise .at-act { color: #fde68a; }
+
+.action-toast.act-allin {
+  border-left-color: #f43f5e;
+  border-color: rgba(244, 63, 94, 0.65);
+  border-left-width: 4px;
+  background: linear-gradient(90deg, rgba(66, 18, 28, 0.94), rgba(22, 12, 14, 0.9));
+}
+.action-toast.act-allin .at-act { color: #fecdd3; }
+
+.action-toast.act-street {
+  justify-content: center;
+  border-left-color: var(--gold-bright);
+  padding: 4px 10px;
+  font-size: 11px;
+  color: var(--gold-bright);
+  font-weight: 800;
+}
+
+/* Instant Seat Pop Callout (floats brightly right above the acting player!) */
+.opp-pop-callout {
+  position: absolute;
+  top: -28px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 900;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.6);
+  z-index: 20;
+  animation: seatCalloutPop 1.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes seatCalloutPop {
+  0%   { opacity: 0; transform: translate(-50%, 8px) scale(0.84); }
+  14%  { opacity: 1; transform: translate(-50%, 0px) scale(1.06); }
+  26%  { opacity: 1; transform: translate(-50%, 0px) scale(1); }
+  78%  { opacity: 1; transform: translate(-50%, -2px) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -10px) scale(0.95); }
+}
+
+.opp-pop-callout.act-fold  { background: #2d2926; border: 1px solid #6b645c; color: #d6cfc4; }
+.opp-pop-callout.act-check { background: #103247; border: 1px solid #38bdf8; color: #bae6fd; }
+.opp-pop-callout.act-call  { background: #103c2a; border: 1px solid #34d399; color: #a7f3d0; }
+.opp-pop-callout.act-raise { background: #4a310e; border: 1px solid #fbbf24; color: #fef08a; }
+.opp-pop-callout.act-allin { background: #5a1322; border: 1px solid #fb7185; color: #ffe4e6; }
+
 /* Showdown Announcement Banner */
 .felt-banner {
   position: absolute;
@@ -338,7 +470,7 @@ body.four-color-deck .digital-card.suit-c { color: #15803d; }
 .opp-plate {
   position: absolute;
   transform: translate(-50%, -100%);
-  width: 132px;
+  width: 142px;
   padding: 6px 9px 7px;
   border-radius: 10px;
   background: linear-gradient(180deg, rgba(24, 18, 15, 0.92), rgba(14, 11, 10, 0.94));
@@ -421,6 +553,30 @@ body.four-color-deck .digital-card.suit-c { color: #15803d; }
 @keyframes pulseThink {
   from { opacity: 0.45; }
   to { opacity: 1; }
+}
+
+.seat-commit-row {
+  margin-top: 4px;
+  padding-top: 3px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.seat-commit-row strong {
+  color: #fde68a;
+  font-weight: 800;
+}
+
+.seat-commit-row .street-bet-mini {
+  color: #7dd3fc;
+  font-weight: 800;
 }
 
 .seat-hand-label {
@@ -507,6 +663,29 @@ body.four-color-deck .digital-card.suit-c { color: #15803d; }
   background: rgba(34, 153, 105, 0.22);
   padding: 1px 6px;
   border-radius: 5px;
+}
+
+.hsd-commit {
+  margin-top: 5px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.hsd-commit strong {
+  color: #fde68a;
+  font-weight: 900;
+}
+
+.hsd-commit .street-bet-mini {
+  color: #7dd3fc;
+  font-weight: 800;
 }
 
 /* ==================== FOREGROUND ZONE B: TRUE FIRST-PERSON HAND + HAND-HELD CARDS ==================== */
