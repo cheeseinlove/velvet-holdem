@@ -31,6 +31,7 @@
         <button class="top-btn" id="btn-history" title="牌局记录 (H)">牌局记录</button>
         <button class="top-btn" id="btn-deck-color" title="切换四色/双色牌面">双色牌</button>
         <button class="top-btn accent-btn" id="btn-auto-peek-mode" title="切换发牌后默认盖牌或自动拿起看牌">发牌盖牌</button>
+        <button class="top-btn" id="btn-pace" title="切换 AI 行动节奏（舒适 / 标准 / 快速）">节奏: 舒适</button>
         <button class="top-btn" id="btn-ambience" title="开关休息室爵士氛围乐" aria-pressed="false">氛围乐</button>
         <button class="top-btn" id="btn-sfx" title="开关牌桌拟真音效 (M)" aria-pressed="true">音效</button>
         <button class="top-btn" id="btn-lobby" title="大厅 / 牌桌设置">大厅</button>
@@ -66,8 +67,9 @@
       <!-- Showdown / All-In Announcement Pill -->
       <div class="felt-banner hidden" id="felt-banner"></div>
 
-      <!-- 3. Opponent Nameplates & Status Layer (anchored dynamically to 3D table seats) -->
+      <!-- 3. Opponent Nameplates & Persistent Per-Seat Action Callouts Layer -->
       <div class="opponents-layer" id="seats-layer"></div>
+      <div class="callouts-layer" id="callouts-layer" aria-live="polite"></div>
 
       <!-- 4. Foreground Zone A (Bottom-Left): Hero Stack Readout directly beneath Physical 3D Chip Towers -->
       <div class="hero-stack-dock" id="hero-stack-dock">

@@ -70,10 +70,14 @@
       this.cardsOpen = false;
       this.quickPeeking = false;
 
-      // Live Action Prompt Feed (最新 3 条逐人操作播报 + 座位即时气泡)
+      // Live Action Prompt Feed (最新 3 条逐人操作播报 + 每位玩家名牌旁独立 3.2 秒气泡)
       this.actionFeed = [];
-      this.activePopCallout = null; // { seat, label, type, id, expiresAt }
+      this.seatCalloutTimers = new Map();
       this.nextFeedId = 1;
+
+      // Single-player AI Pacing ('relaxed' 舒适 | 'normal' 标准 | 'fast' 快速)
+      this.paceMode = 'relaxed';
+      this.pendingTransitionPause = 0;
 
       this.setup = {
         seatCount: 6,
@@ -93,6 +97,7 @@
         btnRebuy: document.getElementById('btn-rebuy'),
         btnHistory: document.getElementById('btn-history'),
         btnDeckColor: document.getElementById('btn-deck-color'),
+        btnPace: document.getElementById('btn-pace'),
         btnAmbience: document.getElementById('btn-ambience'),
         btnSfx: document.getElementById('btn-sfx'),
         btnLobby: document.getElementById('btn-lobby'),
@@ -105,6 +110,7 @@
         actionFeedEl: document.getElementById('action-feed'),
         feltBanner: document.getElementById('felt-banner'),
         seatsLayer: document.getElementById('seats-layer'),
+        calloutsLayer: document.getElementById('callouts-layer'),
 
         heroStackDock: document.getElementById('hero-stack-dock'),
         heroPosTag: document.getElementById('hero-pos-tag'),
@@ -266,6 +272,18 @@
         document.body.classList.toggle('four-color-deck', this.fourColorDeck);
         this.els.btnDeckColor.textContent = this.fourColorDeck ? '四色牌' : '双色牌';
         this.table3d.setState(this.currentView, { fourColor: this.fourColorDeck });
+      });
+
+      const paceCycle = [
+        { id: 'relaxed', label: '节奏: 舒适' },
+        { id: 'normal',  label: '节奏: 标准' },
+        { id: 'fast',    label: '节奏: 快速' },
+      ];
+      this.els.btnPace.addEventListener('click', () => {
+        const curIdx = paceCycle.findIndex((p) => p.id === this.paceMode);
+        const next = paceCycle[(curIdx + 1) % paceCycle.length];
+        this.paceMode = next.id;
+        this.els.btnPace.textContent = next.label;
       });
 
       this.els.btnSfx.addEventListener('click', () => {
@@ -586,7 +604,8 @@
       this.engine.onEvent((type, payload) => {
         if (type === 'handStarted') {
           this.actionFeed = [];
-          this.activePopCallout = null;
+          this._clearAllSeatCallouts();
+          this.pendingTransitionPause = 950; // Natural pause after dealing cards before first AI acts
           const feedEv = {
             kind: 'street',
             text: `第 ${payload.handNumber} 局开始 · 翻牌前`,
@@ -618,6 +637,7 @@
           this._playSoundEvent(snd);
           this._broadcastAndRender(snd, feedEv);
         } else if (type === 'streetDealt') {
+          this.pendingTransitionPause = 1150; // Give Hero clear time to read Flop/Turn/River cards!
           const streetLabels = { flop: '翻牌圈', turn: '转牌圈', river: '河牌圈' };
           const cardsTxt = payload.board.map(VH.Cards.formatCard).join(' ');
           const feedEv = {
@@ -661,13 +681,27 @@
       this.engine.startHand();
     }
 
+    _getPaceScale() {
+      if (this.paceMode === 'fast') return 0.45;
+      if (this.paceMode === 'normal') return 0.72;
+      return 1.0; // 'relaxed' comfortable human reading pace
+    }
+
     _scheduleAITurn(seatIdx) {
       if (this.aiTimer) clearTimeout(this.aiTimer);
       this.thinkingSeat = seatIdx;
       this.renderView(this.engine.getViewForSeat(0));
 
-      const baseDelay = this.engine.stage === 'preflop' ? 540 : 740;
-      const delay = baseDelay + Math.floor(Math.random() * 440);
+      const scale = this._getPaceScale();
+      const transitionExtra = Math.round(this.pendingTransitionPause * scale);
+      this.pendingTransitionPause = 0;
+
+      const isPreflop = this.engine.stage === 'preflop';
+      const facingBet = this.engine.streetBet > (this.engine.seats[seatIdx] ? this.engine.seats[seatIdx].bet : 0);
+      const baseDelay = isPreflop ? (facingBet ? 1350 : 1200) : (facingBet ? 1700 : 1450);
+      const jitter = Math.floor(Math.random() * 620);
+      const delay = Math.round((baseDelay + jitter) * scale) + transitionExtra;
+
       this.aiTimer = setTimeout(() => {
         this.aiTimer = null;
         if (!this.engine || this.engine.turnSeat !== seatIdx) return;
@@ -679,12 +713,13 @@
 
     _scheduleRunoutStep() {
       if (this.runoutTimer) clearTimeout(this.runoutTimer);
+      const runoutMs = Math.round(1350 * this._getPaceScale());
       this.runoutTimer = setTimeout(() => {
         this.runoutTimer = null;
         if (!this.engine || !this.engine.allInRunout || this.engine.stage === 'showdown') return;
         const more = this.engine.advanceRunoutStep();
         if (more) this._scheduleRunoutStep();
-      }, 950);
+      }, runoutMs);
     }
 
     _broadcastAndRender(soundEvent = null, feedEvent = null) {
@@ -706,15 +741,93 @@
       }
 
       if (ev.kind === 'action') {
-        this.activePopCallout = {
-          seat: ev.seat,
-          label: ev.label,
-          type: ev.actionType,
-          id: entry.id,
-          expiresAt: Date.now() + 1450,
-        };
+        this._spawnSeatSideCallout(ev);
       }
       this._renderActionFeed();
+    }
+
+    _clearAllSeatCallouts() {
+      for (const timer of this.seatCalloutTimers.values()) clearTimeout(timer);
+      this.seatCalloutTimers.clear();
+      if (this.els.calloutsLayer) this.els.calloutsLayer.innerHTML = '';
+    }
+
+    _spawnSeatSideCallout(ev) {
+      const layer = this.els.calloutsLayer;
+      if (!layer) return;
+
+      // Remove any previous callout for THIS seat so rapid re-actions stay crisp
+      const prevEl = layer.querySelector(`.seat-action-callout[data-seat="${ev.seat}"]`);
+      if (prevEl) prevEl.remove();
+      if (this.seatCalloutTimers.has(ev.seat)) {
+        clearTimeout(this.seatCalloutTimers.get(ev.seat));
+        this.seatCalloutTimers.delete(ev.seat);
+      }
+
+      const stageW = this.table3d.width;
+      const stageH = this.table3d.height;
+      const viewerSeat = this.currentView ? this.currentView.viewerSeat : 0;
+
+      const bubble = document.createElement('div');
+      bubble.dataset.seat = String(ev.seat);
+
+      let posCls = 'pos-top';
+      let leftPx = stageW * 0.5;
+      let topPx = stageH * 0.5;
+
+      if (ev.seat === viewerSeat) {
+        // Right beside Hero's name in the bottom-left stack dock!
+        const dockRect = this.els.heroStackDock.getBoundingClientRect();
+        const stageRect = this.els.tableStage.getBoundingClientRect();
+        posCls = 'pos-right';
+        leftPx = dockRect.right - stageRect.left + 12;
+        topPx = dockRect.top - stageRect.top + 18;
+      } else {
+        const anchor = this.table3d.getSeatScreenAnchor(ev.seat);
+        const world = this.table3d.getSeatWorldPos(ev.seat);
+        const plateX = Math.max(74, Math.min(stageW - 74, anchor.x));
+        const plateBottomY = world.wz > 0.78 ? Math.max(134, anchor.y - 26) : Math.max(150, anchor.y - 34);
+        const plateHalfW = 71;
+
+        if (world.wz < 0.72) {
+          // Side seats -> pop inward onto the wide open felt right beside their name!
+          if (world.wx < 0) {
+            posCls = 'pos-right';
+            leftPx = plateX + plateHalfW + 10;
+          } else {
+            posCls = 'pos-left';
+            leftPx = plateX - plateHalfW - 10;
+          }
+          topPx = plateBottomY - 40;
+        } else if (world.wx < -0.35 && plateX > 185) {
+          // Far-left seat -> pop to its left into open space (zero collision with center seat!)
+          posCls = 'pos-left';
+          leftPx = plateX - plateHalfW - 10;
+          topPx = plateBottomY - 40;
+        } else if (world.wx > 0.35 && plateX < stageW - 185) {
+          // Far-right seat -> pop to its right into open space!
+          posCls = 'pos-right';
+          leftPx = plateX + plateHalfW + 10;
+          topPx = plateBottomY - 40;
+        } else {
+          // Far-center seat -> pop cleanly above name with clear arrow gap, below Digital Board HUD
+          posCls = 'pos-top';
+          leftPx = plateX;
+          topPx = Math.max(106, plateBottomY - 78);
+        }
+      }
+
+      bubble.className = `seat-action-callout ${posCls} act-${ev.actionType || 'call'}`;
+      bubble.style.left = `${Math.round(leftPx)}px`;
+      bubble.style.top = `${Math.round(topPx)}px`;
+      bubble.innerHTML = `<span class="sac-name">${ev.name}</span><span>${ev.label}</span>`;
+      layer.appendChild(bubble);
+
+      const timer = setTimeout(() => {
+        bubble.remove();
+        this.seatCalloutTimers.delete(ev.seat);
+      }, 3250);
+      this.seatCalloutTimers.set(ev.seat, timer);
     }
 
     _renderActionFeed() {
@@ -947,12 +1060,6 @@
         }
 
         const evalInfo = isShowdown && view.lastShowdown && view.lastShowdown.handEvals[seatIdx];
-        const pop =
-          this.activePopCallout &&
-          this.activePopCallout.seat === seatIdx &&
-          Date.now() < this.activePopCallout.expiresAt
-            ? this.activePopCallout
-            : null;
         const plate = document.createElement('div');
         plate.className = 'opp-plate';
         if (view.turnSeat === seatIdx) plate.classList.add('active-turn');
@@ -968,7 +1075,6 @@
             </div>`
           : '';
         plate.innerHTML = `
-          ${pop ? `<div class="opp-pop-callout act-${pop.type}">${pop.label}</div>` : ''}
           <div class="seat-top-row">
             <span class="seat-name">${s.name}</span>
             ${s.positionName ? `<span class="seat-pos">${s.positionName}</span>` : ''}

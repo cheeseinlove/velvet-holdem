@@ -410,36 +410,95 @@ body.four-color-deck .digital-card.suit-c { color: #15803d; }
   font-weight: 800;
 }
 
-/* Instant Seat Pop Callout (floats brightly right above the acting player!) */
-.opp-pop-callout {
+/* Dedicated Persistent Per-Seat Side Action Callouts Layer (3.2s smooth hold & fade, zero flicker!) */
+.callouts-layer {
   position: absolute;
-  top: -28px;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 3px 10px;
-  border-radius: 999px;
-  font-size: 11.5px;
-  font-weight: 900;
-  white-space: nowrap;
+  inset: 0;
   pointer-events: none;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.6);
-  z-index: 20;
-  animation: seatCalloutPop 1.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  z-index: 18;
 }
 
-@keyframes seatCalloutPop {
-  0%   { opacity: 0; transform: translate(-50%, 8px) scale(0.84); }
-  14%  { opacity: 1; transform: translate(-50%, 0px) scale(1.06); }
-  26%  { opacity: 1; transform: translate(-50%, 0px) scale(1); }
-  78%  { opacity: 1; transform: translate(-50%, -2px) scale(1); }
-  100% { opacity: 0; transform: translate(-50%, -10px) scale(0.95); }
+.seat-action-callout {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.72), 0 0 18px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(6px);
+  animation: seatSideCallout 3.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-.opp-pop-callout.act-fold  { background: #2d2926; border: 1px solid #6b645c; color: #d6cfc4; }
-.opp-pop-callout.act-check { background: #103247; border: 1px solid #38bdf8; color: #bae6fd; }
-.opp-pop-callout.act-call  { background: #103c2a; border: 1px solid #34d399; color: #a7f3d0; }
-.opp-pop-callout.act-raise { background: #4a310e; border: 1px solid #fbbf24; color: #fef08a; }
-.opp-pop-callout.act-allin { background: #5a1322; border: 1px solid #fb7185; color: #ffe4e6; }
+.seat-action-callout .sac-name {
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.82;
+}
+
+.seat-action-callout.pos-right {
+  transform: translate(0, -50%);
+}
+.seat-action-callout.pos-right::before {
+  content: "";
+  position: absolute;
+  left: -6px;
+  top: 50%;
+  transform: translateY(-50%);
+  border-width: 5px 6px 5px 0;
+  border-style: solid;
+  border-color: transparent currentColor transparent transparent;
+  opacity: 0.7;
+}
+
+.seat-action-callout.pos-left {
+  transform: translate(-100%, -50%);
+}
+.seat-action-callout.pos-left::after {
+  content: "";
+  position: absolute;
+  right: -6px;
+  top: 50%;
+  transform: translateY(-50%);
+  border-width: 5px 0 5px 6px;
+  border-style: solid;
+  border-color: transparent transparent transparent currentColor;
+  opacity: 0.7;
+}
+
+.seat-action-callout.pos-top {
+  transform: translate(-50%, -100%);
+}
+.seat-action-callout.pos-top::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  transform: translateX(-50%);
+  border-width: 6px 5px 0 5px;
+  border-style: solid;
+  border-color: currentColor transparent transparent transparent;
+  opacity: 0.7;
+}
+
+@keyframes seatSideCallout {
+  0%   { opacity: 0; filter: brightness(1.3); margin-top: 8px; }
+  8%   { opacity: 1; filter: brightness(1.15); margin-top: 0px; }
+  16%  { opacity: 1; filter: brightness(1); margin-top: 0px; }
+  80%  { opacity: 1; margin-top: 0px; }
+  100% { opacity: 0; margin-top: -10px; }
+}
+
+.seat-action-callout.act-fold  { background: rgba(38, 34, 32, 0.95); border: 1.5px solid #8a8278; color: #e2dcd3; }
+.seat-action-callout.act-check { background: rgba(12, 48, 70, 0.96); border: 1.5px solid #38bdf8; color: #bae6fd; }
+.seat-action-callout.act-call  { background: rgba(13, 62, 42, 0.96); border: 1.5px solid #34d399; color: #a7f3d0; }
+.seat-action-callout.act-raise { background: rgba(84, 52, 12, 0.97); border: 1.5px solid #fbbf24; color: #fef08a; box-shadow: 0 10px 26px rgba(0,0,0,0.7), 0 0 18px rgba(251, 191, 36, 0.35); }
+.seat-action-callout.act-allin { background: rgba(102, 18, 34, 0.98); border: 1.5px solid #fb7185; color: #ffe4e6; box-shadow: 0 10px 28px rgba(0,0,0,0.75), 0 0 22px rgba(244, 63, 94, 0.5); }
 
 /* Showdown Announcement Banner */
 .felt-banner {
